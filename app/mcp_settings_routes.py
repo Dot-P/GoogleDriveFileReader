@@ -31,7 +31,11 @@ from app.auth_db import (
     update_google_drive_tokens,
     update_google_drive_load_history,
 )
-from app.config import get_google_picker_config, get_job_worker_count
+from app.config import (
+    DEFAULT_GOOGLE_PICKER_REDIRECT_URI,
+    get_google_picker_config,
+    get_job_worker_count,
+)
 from app.google_drive_memory import (
     delete_google_drive_entries_by_folder_id,
     finalize_google_drive_index,
@@ -143,7 +147,7 @@ class GoogleDriveProgressResponse(BaseModel):
 
 class GoogleDriveAuthCodePayload(BaseModel):
     code: str = Field(min_length=1)
-    redirect_uri: str | None = None
+    redirect_uri: str | None = DEFAULT_GOOGLE_PICKER_REDIRECT_URI
 
 
 class GoogleDriveAuthCodeResponse(BaseModel):
@@ -555,7 +559,7 @@ async def exchange_google_drive_auth_code(
 ) -> GoogleDriveAuthCodeResponse:
     username = _require_username(current_user)
     code = (payload.code or "").strip()
-    redirect_uri = (payload.redirect_uri or "").strip() or None
+    redirect_uri = (payload.redirect_uri or "").strip() or DEFAULT_GOOGLE_PICKER_REDIRECT_URI
     if not code:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="認可コードが必要です。")
 

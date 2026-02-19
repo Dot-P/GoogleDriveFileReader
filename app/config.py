@@ -8,6 +8,7 @@ load_dotenv()
 
 MODEL = os.getenv("OPENAI_MODEL", "gpt-5-mini")
 client = AsyncOpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+DEFAULT_GOOGLE_PICKER_REDIRECT_URI = "http://localhost:8000/"
 
 
 def get_slack_credentials() -> Tuple[str, str]:
@@ -33,7 +34,10 @@ def get_google_picker_config() -> Tuple[str, str, str | None, str | None] | None
     api_key = os.getenv("GOOGLE_PICKER_API_KEY")
     client_id = os.getenv("GOOGLE_PICKER_CLIENT_ID")
     origin = os.getenv("GOOGLE_PICKER_ORIGIN")
-    redirect_uri = os.getenv("GOOGLE_PICKER_REDIRECT_URI")
+    redirect_uri = (
+        (os.getenv("GOOGLE_PICKER_REDIRECT_URI") or "").strip()
+        or DEFAULT_GOOGLE_PICKER_REDIRECT_URI
+    )
     if not api_key or not client_id:
         return None
     return api_key, client_id, origin, redirect_uri
@@ -51,6 +55,7 @@ def get_job_worker_count() -> int:
 __all__ = [
     "MODEL",
     "client",
+    "DEFAULT_GOOGLE_PICKER_REDIRECT_URI",
     "get_slack_credentials",
     "get_llama_credentials",
     "get_google_picker_config",

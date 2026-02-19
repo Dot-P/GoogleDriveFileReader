@@ -5,6 +5,7 @@ import json
 import os
 import sys
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
@@ -38,6 +39,31 @@ def _load_client_id_secret(credentials_path: Path) -> tuple[str | None, str | No
     return client_id, client_secret
 
 
+def _load_redirect_uri(credentials_path: Path, oauth_port: int) -> str | None:
+    try:
+        payload = json.loads(credentials_path.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+
+    section = payload.get("installed") or payload.get("web") or {}
+    if not isinstance(section, dict):
+        return None
+
+    raw_redirect_uris = section.get("redirect_uris") or []
+    if not isinstance(raw_redirect_uris, list):
+        return None
+
+    redirect_uris = [str(uri).strip() for uri in raw_redirect_uris if str(uri).strip()]
+    if not redirect_uris:
+        return None
+
+    target = f":{oauth_port}/"
+    for uri in redirect_uris:
+        if target in uri:
+            return uri
+    return redirect_uris[0]
+
+
 def _get_credentials(
     credentials_path: Path,
     token_path: Path,
@@ -56,9 +82,38 @@ def _get_credentials(
         return creds
 
     flow = InstalledAppFlow.from_client_secrets_file(str(credentials_path), SCOPES)
-    creds = flow.run_local_server(port=oauth_port)
+    redirect_uri = _load_redirect_uri(credentials_path, oauth_port)
+    if redirect_uri:
+        flow.redirect_uri = redirect_uri
+
+    auth_url, _ = flow.authorization_url(
+        access_type="offline",
+        prompt="consent",
+    )
+    print("Open this URL and authorize access:")
+    print(auth_url)
+    print(
+        "If the browser shows ERR_CONNECTION_REFUSED on localhost, that is OK. "
+        "Copy the full URL from the address bar (or just the `code`) and paste it below."
+    )
+    code = _extract_auth_code(input("Enter the authorization code or redirect URL: ").strip())
+    flow.fetch_token(code=code)
+    creds = flow.credentials
     token_path.write_text(creds.to_json(), encoding="utf-8")
     return creds
+
+
+def _extract_auth_code(raw: str) -> str:
+    text = raw.strip()
+    if not text:
+        raise ValueError("authorization code is empty")
+    if "://" not in text:
+        return text
+    parsed = urlparse(text)
+    values = parse_qs(parsed.query).get("code") or []
+    if values and values[0].strip():
+        return values[0].strip()
+    return text
 
 
 def main() -> int:
